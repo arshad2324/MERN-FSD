@@ -1,66 +1,55 @@
-# MERN-FSD User Management Exercise
+# Exercise 02 — MERN JWT Authentication with Secure Cookies
 
-Backend REST API for the T.I.M.E MERN FSD User Management CRUD assignment.
+Standalone Express + MongoDB authentication API for the T.I.M.E. MERN FSD exercise. This project is written independently and does not reuse Exercise 1.
 
-## Requirements
-
+## 1. Requirements
 - Node.js LTS and npm
-- MongoDB local installation or MongoDB Atlas
-- Postman
-- MongoDB Compass (recommended for verification)
+- MongoDB local service or MongoDB Atlas
+- Postman and MongoDB Compass
 
-## Setup
+## 2. Setup (PowerShell / VS Code terminal)
+```bash
+npm install
+```
+Copy `.env.example` to `.env`, then edit the values. Generate a strong JWT secret:
+```bash
+node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+```
+Paste the output as `JWT_SECRET`. Keep `.env` private; it is ignored by Git.
 
-1. Open this exercise folder in VS Code.
-2. Install dependencies:
+## 3. Run
+```bash
+npm start
+```
+Development mode:
+```bash
+npm run dev
+```
+Check `GET http://localhost:5000/health`.
 
-   ```bash
-   npm install
-   ```
+## 4. Create the first ADMIN (run once)
+Ensure `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_AGE` are configured in `.env`, then:
+```bash
+node scripts/createAdmin.js
+```
+Run it a second time to confirm it does not create another admin. After successful creation, remove `ADMIN_PASSWORD` from `.env`. Do not commit `.env`.
 
-3. Copy `.env.example` to `.env`.
-4. Set `MONGO_URI` in `.env` to your local MongoDB connection string or Atlas connection string.
-5. Start the API:
+## 5. API routes
+| Method | Route | Access |
+|---|---|---|
+| GET | `/health` | Public |
+| POST | `/api/auth/register` | Public |
+| POST | `/api/auth/login` | Public |
+| POST | `/api/auth/logout` | Logged in |
+| GET | `/api/auth/me` | Logged in |
+| GET | `/api/users` | ADMIN |
+| GET | `/api/users/:id` | Own profile or ADMIN |
+| PATCH | `/api/users/:id` | Own profile or ADMIN |
+| DELETE | `/api/users/:id` | ADMIN |
 
-   ```bash
-   npm start
-   ```
+There is intentionally no `POST /api/users` endpoint.
 
-   For development with auto-restart:
-
-   ```bash
-   npm run dev
-   ```
-
-The API starts at `http://localhost:5000` by default.
-
-## User fields
-
-| Field | Rule |
-|---|---|
-| name | Required, non-empty, trimmed |
-| email | Required, valid format, lowercase, unique |
-| password | Required, minimum 8 characters, uppercase + lowercase + special character; bcrypt hash stored |
-| age | Required, number, minimum 18 |
-| role | `USER` or `ADMIN`; defaults to `USER` |
-
-Passwords are excluded from API responses.
-
-## API endpoints
-
-| Method | URL | Purpose | Success |
-|---|---|---|---|
-| GET | `/health` | Health check | 200 |
-| POST | `/api/users` | Create user | 201 |
-| GET | `/api/users` | Get all users | 200 |
-| GET | `/api/users/:id` | Get one user | 200 |
-| PATCH | `/api/users/:id` | Update sent fields only | 200 |
-| DELETE | `/api/users/:id` | Delete user | 200 |
-
-### Create user example
-
-`POST http://localhost:5000/api/users`
-
+### Register example
 ```json
 {
   "name": "Arun Kumar",
@@ -69,36 +58,30 @@ Passwords are excluded from API responses.
   "age": 24
 }
 ```
+Registration always creates `USER`, ignores a supplied `role`, and does not log the user in.
 
-Role is optional and defaults to `USER`. To create an admin, include `"role": "ADMIN"`.
+### Login example
+```json
+{ "email": "arun@example.com", "password": "Secure@123" }
+```
+Postman stores the `token` cookie. The JWT is not returned in the JSON body. Use the same Postman cookie session for protected requests.
 
 ### Update example
-
-`PATCH http://localhost:5000/api/users/USER_ID`
-
 ```json
-{
-  "age": 25
-}
+{ "age": 25 }
 ```
+Only include fields being changed. Password updates use document `.save()` so schema validation and bcrypt hashing run.
 
-Only include fields that should change. A new password is validated and hashed again.
+## 6. Security notes
+- The JWT payload contains only the user id.
+- The token is stored in an `httpOnly`, `sameSite: strict` cookie.
+- `secure` is enabled only in production (HTTPS).
+- The user's current role is loaded from MongoDB on every protected request.
+- Logout clears the browser cookie; a copied stateless JWT remains valid until expiry, as described in the exercise.
+- Passwords are hashed with bcrypt and excluded from normal query results.
 
-## Common status codes
+## 7. MongoDB
+Database: `mern_fsd_jwt_auth`; collection: `users`. Mongoose creates a unique index for email. Verify that every stored password begins with a bcrypt prefix such as `$2a$` or `$2b$`.
 
-- `200`: successful read, update, delete or health check
-- `201`: user created
-- `400`: validation failure, invalid ID or empty PATCH body
-- `404`: user or route not found
-- `409`: duplicate email
-- `500`: unexpected server error
-
-Validation errors use a JSON response with `success: false`, `message: "Validation failed"` and an `errors` array.
-
-## Verify in MongoDB Compass
-
-Connect using the same MongoDB URI. The database `mern_user_management` and collection `users` are created when the first user is inserted. Verify that documents contain `name`, `email`, `password`, `age`, `role`, `createdAt`, and `updatedAt`. The password should be a bcrypt hash beginning with `$2`. Check the collection's Indexes tab for the unique email index.
-
-## Postman
-
-Import `postman/MERN-FSD-User-Management.postman_collection.json`. Run the requests in order. The collection includes CRUD examples and validation/error cases. For requests that need a user ID, the create request saves it automatically as a collection variable named `userId`.
+## 8. Important
+For local development, `NODE_ENV=development` means cookies work over localhost HTTP. In production, deploy behind HTTPS so the `secure` cookie is sent. This exercise does not include a frontend; test the API using Postman as specified.
