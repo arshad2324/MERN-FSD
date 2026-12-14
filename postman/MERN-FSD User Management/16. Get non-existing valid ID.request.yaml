@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/users/665f1c2e8a1b2c3d4e5f6a7b"
+method: GET
+scripts:
+  - type: afterResponse
+    code: pm.test('Status is 404', function () { pm.response.to.have.status(404); });
+    language: text/javascript
+order: 16000

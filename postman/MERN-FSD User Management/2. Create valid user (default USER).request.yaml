@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/api/users"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Arun Kumar",
+      "email": "arun@example.com",
+      "password": "Secure@123",
+      "age": 24
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test('Created without password in response', function () { pm.response.to.have.status(201); const j=pm.response.json(); pm.expect(j.data.role).to.eql('USER'); pm.expect(j.data).not.to.have.property('password'); pm.collectionVariables.set('userId', j.data._id); });
+    language: text/javascript
+order: 2000
